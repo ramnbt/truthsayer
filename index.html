@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>truthsayer — post-quantum migration for Go, with the evidence attached</title>
+<meta name="description" content="Truthsayer moves Go codebases to post-quantum cryptography and ships the change as a pull request with machine-checked evidence attached. The scanner and classifier are open source.">
+<link rel="canonical" href="https://truthsayer.io/">
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><line x1="8" y1="0" x2="8" y2="16" stroke="%232563eb" stroke-width="1.5"/><rect x="4.5" y="4.5" width="7" height="7" fill="%232563eb"/></svg>'>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#ffffff; --ink:#16181d; --muted:#667085; --faintink:#98a2b3;
+  --accent:#2563eb; --accent-dark:#1d4fd7;
+  --band:#f4f5f7; --hair:#e7eaf0; --card:#ffffff;
+  --serif:'Newsreader','Times New Roman',Times,serif;
+  --sans:'Inter',-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.mono{font-family:var(--mono)}
+::selection{background:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);max-width:1320px;margin:0 auto;padding:0 32px;gap:40px}
+
+/* sidebar */
+.side{padding-top:44px}
+.side .inner{position:sticky;top:44px;display:flex;flex-direction:column;gap:28px}
+.wordmark{display:inline-flex;align-items:center;gap:9px;font-family:var(--sans);font-weight:600;font-size:16px;letter-spacing:-.01em}
+.wordmark svg{display:block}
+.side nav{display:flex;flex-direction:column;gap:9px;font-size:13.5px;color:var(--muted)}
+.side nav a:hover{color:var(--ink)}
+.side nav a.current{color:var(--ink);font-weight:500}
+.side .foot{font-size:12px;color:var(--faintink)}
+
+/* main column */
+main{padding-top:44px;min-width:0}
+.hero h1{font-family:var(--serif);font-weight:400;font-size:clamp(34px,4vw,46px);line-height:1.12;letter-spacing:-.01em;max-width:620px}
+.hero .sub{margin-top:22px;max-width:620px;display:flex;flex-direction:column;gap:12px;color:var(--ink)}
+.hero .sub .dim{color:var(--muted)}
+.ctarow{margin-top:26px;display:flex;gap:12px;flex-wrap:wrap;align-items:stretch}
+.btn{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;padding:10px 18px;border-radius:7px;border:1px solid transparent;cursor:pointer}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-dark)}
+.btn.ghost{border-color:var(--hair);color:var(--ink);background:#fff}
+.btn.ghost:hover{border-color:var(--muted)}
+.cmdchip{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--hair);border-radius:7px;padding:0 6px 0 14px;background:#fff;max-width:100%}
+.cmdchip code{font-family:var(--mono);font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px}
+.cmdchip button{font-family:var(--sans);font-size:12px;font-weight:500;border:1px solid var(--hair);background:var(--band);border-radius:5px;padding:5px 10px;cursor:pointer;color:var(--ink)}
+.cmdchip button:hover{border-color:var(--muted)}
+
+.stats{margin-top:34px;display:flex;gap:48px;flex-wrap:wrap}
+.stat b{display:block;font-family:var(--serif);font-weight:500;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;color:var(--muted)}
+
+/* diagram */
+.diagram{margin-top:56px}
+.diagram svg{width:100%;height:auto;display:block}
+.diagram .labels{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--faintink);margin-top:6px;padding:0 8px}
+
+/* record band */
+.band{background:var(--band);border-radius:10px;margin-top:64px;padding:26px 30px}
+.band .cap{font-size:13px;color:var(--muted);margin-bottom:16px}
+.prrow{display:flex;gap:14px;flex-wrap:wrap}
+.prchip{display:flex;flex-direction:column;gap:3px;background:#fff;border:1px solid var(--hair);border-radius:8px;padding:12px 18px;min-width:200px;flex:1}
+.prchip .name{font-family:var(--mono);font-size:12.5px;color:var(--ink)}
+.prchip .status{font-size:12.5px;color:var(--muted)}
+.prchip .status.merged{color:var(--accent);font-weight:500}
+.prchip:hover{border-color:var(--muted)}
+.band .asof{font-size:11.5px;color:var(--faintink);margin-top:12px}
+
+/* sections */
+.section{margin-top:104px}
+.section > h2{font-family:var(--serif);font-weight:400;font-size:clamp(26px,3vw,34px);line-height:1.2;letter-spacing:-.01em;max-width:620px}
+.cards{margin-top:36px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}
+.card .shot{background:var(--band);border-radius:10px;padding:22px;height:240px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.card h3{font-size:16.5px;font-weight:600;margin-top:18px;line-height:1.35}
+.card p{margin-top:8px;font-size:13.5px;color:var(--muted)}
+.card p b{color:var(--ink);font-weight:500}
+
+/* mock UI bits inside cards */
+.mock{background:#fff;border:1px solid var(--hair);border-radius:8px;box-shadow:0 8px 24px rgba(22,24,29,.06);font-family:var(--mono);font-size:11px;line-height:1.9;padding:14px 16px;width:100%;max-width:300px;color:var(--ink)}
+.mock .row{display:flex;justify-content:space-between;gap:12px;white-space:nowrap}
+.mock .dim{color:var(--faintink)}
+.mock .v-ok{color:var(--accent);font-weight:500}
+.mock .v-warn{color:#b45309}
+.mock .del{color:var(--faintink);text-decoration:line-through}
+.mock .add{color:var(--accent)}
+.mock .pass{color:var(--accent);font-weight:500}
+.mock .hd{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--faintink);margin-bottom:6px;font-family:var(--sans);font-weight:600}
+
+/* verified section */
+.verified{max-width:640px}
+.verified .item{margin-top:22px}
+.verified .item b{font-weight:600}
+.verified .item p{color:var(--muted);margin-top:4px;font-size:14px}
+.pullline{margin-top:34px;font-family:var(--serif);font-style:italic;font-size:21px;color:var(--ink);max-width:520px;line-height:1.45}
+
+/* why now */
+.dates{margin-top:30px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;max-width:860px}
+.date b{display:block;font-family:var(--serif);font-weight:500;font-size:24px}
+.date span{font-size:13px;color:var(--muted)}
+
+/* closing */
+.closing{margin-top:110px;background:var(--band);border-radius:12px;padding:52px 48px}
+.closing h2{font-family:var(--serif);font-weight:400;font-size:clamp(26px,3vw,34px);line-height:1.2}
+.closing p{margin-top:12px;max-width:560px;color:var(--muted);font-size:14px}
+.closing .ctarow{margin-top:24px}
+
+footer{margin-top:72px;padding:36px 0 48px;border-top:1px solid var(--hair);font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+footer a{text-decoration:underline;text-underline-offset:3px}
+footer a:hover{color:var(--ink)}
+
+@media (max-width:960px){
+  .cards{grid-template-columns:1fr}
+  .card .shot{height:200px}
+  .dates{grid-template-columns:1fr;gap:16px}
+}
+@media (max-width:820px){
+  .layout{grid-template-columns:1fr;gap:0;padding:0 20px}
+  .side{padding-top:28px}
+  .side .inner{position:static;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+  .side nav{flex-direction:row;gap:16px;flex-wrap:wrap}
+  .side .foot{display:none}
+  main{padding-top:36px}
+  .closing{padding:36px 24px}
+}
+@media (prefers-reduced-motion: reduce){
+  .flowdash{animation:none !important}
+}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.flowdash{animation:flow 1.6s linear infinite}
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <aside class="side">
+    <div class="inner">
+      <a class="wordmark" href="/">
+        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="16" stroke="#2563eb" stroke-width="1.5"/><rect x="4.5" y="4.5" width="7" height="7" fill="#2563eb"/></svg>
+        truthsayer
+      </a>
+      <nav>
+        <a class="current" href="/">Home</a>
+        <a href="#method">Method</a>
+        <a href="#verified">Evidence</a>
+        <a href="#record">Record</a>
+        <a href="https://github.com/ramnbt/truthsayer">GitHub</a>
+        <a href="mailto:ramvakk@gmail.com">Contact</a>
+      </nav>
+      <div class="foot">Apache-2.0 open core</div>
+    </div>
+  </aside>
+
+  <main>
+
+    <section class="hero">
+      <h1>Post-quantum migration requires evidence</h1>
+      <div class="sub">
+        <p>truthsayer is a migration tool that moves Go codebases to post-quantum cryptography.</p>
+        <p class="dim">It finds every cryptographic call site, classifies each one, rewrites what can be fixed mechanically, and ships the change as a pull request — with machine-checked evidence attached: NIST vectors run in your build, a live hybrid handshake, and a diff proven to contain nothing but the claimed edits.</p>
+      </div>
+      <div class="ctarow">
+        <a class="btn primary" href="https://github.com/ramnbt/truthsayer">Start with the scanner ↗</a>
+        <a class="btn ghost" href="mailto:ramvakk@gmail.com">Email about a verified migration</a>
+        <span class="cmdchip"><code id="cmd">go install github.com/ramnbt/truthsayer/cmd/truthsayer@latest</code><button type="button" data-copy="cmd">copy</button></span>
+      </div>
+      <div class="stats">
+        <div class="stat"><b>100%</b><span>measured recall — 4,762 sites, ten-repo corpus,<br>against an import-level oracle</span></div>
+        <div class="stat"><b>7</b><span>enforced verification gates —<br>any failure means no pull request</span></div>
+        <div class="stat"><b>3</b><span>verified PRs on public OSS projects,<br>first already merged</span></div>
+      </div>
+    </section>
+
+    <figure class="diagram" aria-labelledby="dg-t">
+      <svg viewBox="0 0 1200 330" role="img" aria-labelledby="dg-t dg-d">
+        <title id="dg-t">The truthsayer pipeline</title>
+        <desc id="dg-d">A line drawing. Scattered call sites from a repository flow into a scanner matrix, through classification stacks and a rewrite step, then through seven verification gates, and leave as a single pull request.</desc>
+        <defs>
+          <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse">
+            <rect x="2" y="2" width="4" height="4" fill="#c7ced9"/>
+          </pattern>
+          <pattern id="dotsblue" width="9" height="9" patternUnits="userSpaceOnUse">
+            <rect x="2" y="2" width="4" height="4" fill="#2563eb"/>
+          </pattern>
+        </defs>
+
+        <!-- scattered call sites flowing in -->
+        <g stroke="#cbd2dd" fill="none" stroke-width="1">
+          <path d="M10 60 C 120 70, 180 120, 260 140"/>
+          <path d="M28 110 C 130 115, 190 140, 260 152"/>
+          <path d="M0 160 C 110 160, 180 162, 260 164"/>
+          <path d="M22 210 C 130 205, 190 185, 260 176"/>
+          <path d="M8 268 C 120 255, 185 205, 260 188"/>
+        </g>
+        <g fill="#fff" stroke="#9aa4b2" stroke-width="1">
+          <rect x="24" y="52" width="16" height="9"/>
+          <rect x="60" y="88" width="16" height="9"/>
+          <rect x="38" y="152" width="16" height="9"/>
+          <rect x="88" y="128" width="16" height="9"/>
+          <rect x="52" y="206" width="16" height="9"/>
+          <rect x="96" y="238" width="16" height="9"/>
+          <rect x="140" y="112" width="16" height="9"/>
+          <rect x="150" y="186" width="16" height="9"/>
+        </g>
+        <g fill="#2563eb">
+          <rect x="118" y="68" width="16" height="9"/>
+          <rect x="128" y="226" width="16" height="9"/>
+          <rect x="182" y="150" width="16" height="9"/>
+        </g>
+
+        <!-- scanner: dot matrix box -->
+        <rect x="260" y="80" width="160" height="160" fill="#fff" stroke="#16181d" stroke-width="1"/>
+        <rect x="272" y="92" width="136" height="136" fill="url(#dots)"/>
+        <rect x="326" y="92" width="28" height="136" fill="url(#dotsblue)"/>
+
+        <!-- to classify -->
+        <line x1="420" y1="160" x2="500" y2="160" stroke="#16181d" stroke-width="1"/>
+
+        <!-- classify: verdict stacks -->
+        <g fill="#fff" stroke="#9aa4b2" stroke-width="1">
+          <rect x="500" y="196" width="44" height="10"/><rect x="500" y="184" width="44" height="10"/><rect x="500" y="172" width="44" height="10"/><rect x="500" y="160" width="44" height="10"/><rect x="500" y="148" width="44" height="10"/>
+          <rect x="556" y="196" width="44" height="10"/><rect x="556" y="184" width="44" height="10"/><rect x="556" y="172" width="44" height="10"/>
+          <rect x="612" y="196" width="44" height="10"/><rect x="612" y="184" width="44" height="10"/>
+        </g>
+        <g fill="#2563eb">
+          <rect x="500" y="136" width="44" height="10"/>
+          <rect x="556" y="160" width="44" height="10"/>
+          <rect x="612" y="172" width="44" height="10"/>
+        </g>
+
+        <!-- to rewrite -->
+        <line x1="656" y1="160" x2="724" y2="160" stroke="#16181d" stroke-width="1"/>
+
+        <!-- rewrite: diff glyph -->
+        <rect x="724" y="124" width="92" height="72" fill="#fff" stroke="#16181d" stroke-width="1"/>
+        <line x1="736" y1="142" x2="804" y2="142" stroke="#cbd2dd" stroke-width="4"/>
+        <line x1="736" y1="158" x2="788" y2="158" stroke="#cbd2dd" stroke-width="4"/>
+        <line x1="736" y1="174" x2="800" y2="174" stroke="#2563eb" stroke-width="4"/>
+
+        <!-- to gates -->
+        <line x1="816" y1="160" x2="872" y2="160" stroke="#16181d" stroke-width="1"/>
+
+        <!-- verify: seven gate posts -->
+        <g stroke="#16181d" stroke-width="1">
+          <line x1="880" y1="118" x2="880" y2="202"/>
+          <line x1="904" y1="118" x2="904" y2="202"/>
+          <line x1="928" y1="118" x2="928" y2="202"/>
+          <line x1="952" y1="118" x2="952" y2="202"/>
+          <line x1="976" y1="118" x2="976" y2="202"/>
+          <line x1="1000" y1="118" x2="1000" y2="202"/>
+          <line x1="1024" y1="118" x2="1024" y2="202"/>
+        </g>
+        <line class="flowdash" x1="872" y1="160" x2="1032" y2="160" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="6 6"/>
+        <g fill="#2563eb">
+          <rect x="876.5" y="156.5" width="7" height="7"/>
+          <rect x="900.5" y="156.5" width="7" height="7"/>
+          <rect x="924.5" y="156.5" width="7" height="7"/>
+          <rect x="948.5" y="156.5" width="7" height="7"/>
+          <rect x="972.5" y="156.5" width="7" height="7"/>
+          <rect x="996.5" y="156.5" width="7" height="7"/>
+          <rect x="1020.5" y="156.5" width="7" height="7"/>
+        </g>
+        <!-- fail branch -->
+        <path d="M1024 202 L 1052 236" stroke="#9aa4b2" stroke-width="1" stroke-dasharray="4 4" fill="none"/>
+        <text x="1058" y="244" font-size="11" fill="#98a2b3" font-family="IBM Plex Mono, monospace">no PR</text>
+
+        <!-- pull request -->
+        <line x1="1032" y1="160" x2="1096" y2="160" stroke="#2563eb" stroke-width="1.5"/>
+        <rect x="1096" y="144" width="78" height="32" fill="#2563eb"/>
+        <text x="1135" y="164" font-size="11.5" fill="#ffffff" text-anchor="middle" font-family="IBM Plex Mono, monospace">PR</text>
+        <line x1="1174" y1="160" x2="1200" y2="160" stroke="#2563eb" stroke-width="1.5"/>
+      </svg>
+      <div class="labels">
+        <span>your repository</span><span>1 find</span><span>2 classify</span><span>3 rewrite</span><span>4 verify</span><span>evidence attached</span>
+      </div>
+    </figure>
+
+    <section class="band" id="record">
+      <div class="cap">Run in public, with the tool disclosed in every thread</div>
+      <div class="prrow">
+        <a class="prchip" href="https://github.com/ibnaleem/gosearch/pull/137">
+          <span class="name">gosearch #137</span>
+          <span class="status merged">Merged</span>
+        </a>
+        <a class="prchip" href="https://github.com/decred/vspd/pull/536">
+          <span class="name">decred/vspd #536</span>
+          <span class="status">Approved — waiting on a CI fix upstream</span>
+        </a>
+        <a class="prchip" href="https://github.com/haproxytech/dataplaneapi/pull/421">
+          <span class="name">dataplaneapi #421</span>
+          <span class="status">Open — waiting on the maintainer</span>
+        </a>
+      </div>
+      <div class="asof">Status as of November 2026. Maintainer review of these PRs corrected the textbook TLS approach three times — each correction is now a classifier rule.</div>
+    </section>
+
+    <section class="section" id="method">
+      <h2>Find it. Fix it. Prove the fix.</h2>
+      <div class="cards">
+
+        <div class="card">
+          <div class="shot">
+            <div class="mock">
+              <div class="hd">truthsayer scan ./repo</div>
+              <div class="row"><span>rpc/client.go:47</span><span class="v-ok">OK</span></div>
+              <div class="row"><span>server/tls.go:88</span><span class="v-ok">AUTO</span></div>
+              <div class="row"><span>db/sign.go:119</span><span class="v-warn">AUTO-REVIEW</span></div>
+              <div class="row"><span>cmd/x.go:32</span><span class="v-warn">MANUAL</span></div>
+              <div class="row dim"><span>UNRESOLVED: 0 · skipped: 0</span></div>
+            </div>
+          </div>
+          <h3>Nothing is silently skipped</h3>
+          <p>Every cryptographic call site found and classified, with harvest-now-decrypt-later priority. <b>Recall is measured, not asserted</b> — the eval harness ships in the repo, so you can re-run the claim instead of trusting it.</p>
+        </div>
+
+        <div class="card">
+          <div class="shot">
+            <div class="mock">
+              <div class="hd">rewrite — deterministic template</div>
+              <div class="del">CurvePreferences: []tls.CurveID{…}</div>
+              <div class="del">CipherSuites: []uint16{…}</div>
+              <div class="add">MinVersion: tls.VersionTLS13</div>
+              <div class="row dim"><span>sandbox clone · additive · gofmt-clean</span></div>
+            </div>
+          </div>
+          <h3>Templates, not a language model</h3>
+          <p>Rewrites are deterministic and anchored to the syntax tree — <b>nothing is generated</b> where a plausible wrong answer is a security incident. Anything less certain goes to a person, with guidance.</p>
+        </div>
+
+        <div class="card">
+          <div class="shot">
+            <div class="mock">
+              <div class="hd">verification gates</div>
+              <div class="row"><span>compile</span><span class="pass">PASS</span></div>
+              <div class="row"><span>diff isolation</span><span class="pass">PASS</span></div>
+              <div class="row"><span>NIST + Wycheproof vectors</span><span class="pass">PASS</span></div>
+              <div class="row"><span>live interop · fallback</span><span class="pass">PASS</span></div>
+              <div class="row"><span>counterfactual · rescan</span><span class="pass">PASS</span></div>
+            </div>
+          </div>
+          <h3>Seven gates, or no pull request</h3>
+          <p>Vectors run in <b>your</b> build, a live handshake negotiating the hybrid exchange against OpenSSL, and a machine check that the diff is exactly the claimed edits. Every result lands in an evidence bundle bound to commit, patch and toolchain.</p>
+        </div>
+
+      </div>
+    </section>
+
+    <section class="section verified" id="verified">
+      <h2>What “verified” means here</h2>
+      <div class="item">
+        <b>Diff isolation is a syntax-level claim.</b>
+        <p>The change is exactly the edits that were claimed — nothing added, nothing else touched. The term for it is machine-checked diff isolation.</p>
+      </div>
+      <div class="item">
+        <b>Behavior is a testing claim.</b>
+        <p>That the changed sites behave correctly is carried by NIST vectors and live handshakes. That is specification-based testing, and it is labeled as such.</p>
+      </div>
+      <div class="item">
+        <b>And the limits are stated.</b>
+        <p>The gates check an enumerated set of obligations; nothing derives that list. A maintainer once caught a missing one in review — the catch is now a rule, and the open problem is named in the public soundness notes. An evidence bundle attests that enumerated functional gates passed; it is not a formal proof of security.</p>
+      </div>
+      <p class="pullline">The gates speak to what changed. They are silent about what didn’t.</p>
+    </section>
+
+    <section class="section">
+      <h2>The deadline isn’t the day the computer arrives</h2>
+      <div class="sub" style="margin-top:18px;max-width:620px;color:var(--muted);font-size:14px">
+        Traffic recorded today is decrypted the day a large quantum computer exists — so anything that must stay secret for years is exposed from the moment it is sent. The replacements are already in Go's standard library, and since Go 1.24 TLS negotiates a hybrid of X25519 and ML-KEM by default.
+      </div>
+      <div class="dates">
+        <div class="date"><b>2027</b><span>CNSA 2.0 reaches new US national-security acquisitions</span></div>
+        <div class="date"><b>2030</b><span>NIST IR 8547 deprecates RSA and elliptic curves; the EU's roadmap moves high-risk uses</span></div>
+        <div class="date"><b>2035</b><span>NIST disallows quantum-vulnerable public-key algorithms</span></div>
+      </div>
+    </section>
+
+    <section class="closing">
+      <h2>Start with the scanner</h2>
+      <p>The scanner and classifier are open source under Apache-2.0 — run them on your repository, re-run the recall measurement, read the code. The rewriter and verification gates are the commercial layer on top.</p>
+      <div class="ctarow">
+        <a class="btn primary" href="https://github.com/ramnbt/truthsayer">Open on GitHub ↗</a>
+        <a class="btn ghost" href="mailto:ramvakk@gmail.com">Email about a verified migration</a>
+        <span class="cmdchip"><code id="cmd2">go install github.com/ramnbt/truthsayer/cmd/truthsayer@latest</code><button type="button" data-copy="cmd2">copy</button></span>
+      </div>
+    </section>
+
+    <footer>
+      <span>A truthsayer evidence bundle attests that enumerated functional gates passed. It is not a formal proof of security.</span>
+      <span>The scanner and classifier are licensed under Apache-2.0 — <a href="https://github.com/ramnbt/truthsayer">github.com/ramnbt/truthsayer</a> · <a href="mailto:ramvakk@gmail.com">ramvakk@gmail.com</a></span>
+    </footer>
+
+  </main>
+</div>
+
+<script>
+document.querySelectorAll("[data-copy]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var el = document.getElementById(b.getAttribute("data-copy"));
+    if (el && navigator.clipboard) {
+      navigator.clipboard.writeText(el.textContent).then(function () {
+        b.textContent = "copied";
+        setTimeout(function () { b.textContent = "copy"; }, 1600);
+      });
+    }
+  });
+});
+</script>
+
+</body>
+</html>
